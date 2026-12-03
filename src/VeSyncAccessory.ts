@@ -28,6 +28,15 @@ const SleepModeName = 'Sleep Mode';
 const DisplayName = 'Display';
 const AutoProModeName = 'AutoPro Mode';
 const AutoDryName = 'Auto Dry';
+const FilterSensorName = 'Replace Filter';
+const WaterSensorName = 'Water Tank Empty';
+
+/** Default filterWarningLevel (%) when options.filterWarningLevel is unset. */
+const DEFAULT_FILTER_WARNING_LEVEL = 10;
+
+/** Converts a device level to a HomeKit 0-100 percentage, clamped. */
+const toPercent = (level: number, max: number): number =>
+  max > 0 ? Math.max(0, Math.min(100, Math.round((level / max) * 100))) : 0;
 
 export type AccessoryThisType = ThisType<{
   humidifierService: Service;
@@ -52,6 +61,9 @@ export default class VeSyncAccessory {
   private readonly warmMistService: Service | undefined;
   private readonly autoProService: Service | undefined;
   private readonly autoDryService: Service | undefined;
+  private readonly filterSensorService: Service | undefined;
+  private readonly waterSensorService: Service | undefined;
+  private readonly filterWarningLevel: number;
   private readonly hasChildLock: boolean;
 
   /**
@@ -84,6 +96,13 @@ export default class VeSyncAccessory {
         ? Math.max(configuredPollingSeconds, 10)
         : 30) * 1000;
 
+    const configuredWarning = Number(config.options?.filterWarningLevel);
+    this.filterWarningLevel =
+      config.options?.filterWarningLevel !== undefined &&
+      Number.isFinite(configuredWarning)
+        ? Math.max(0, Math.min(100, configuredWarning))
+        : DEFAULT_FILTER_WARNING_LEVEL;
+
     this.hasChildLock =
       !!this.device.deviceType.hasChildLock && accessories.child_lock !== false;
 
@@ -97,6 +116,8 @@ export default class VeSyncAccessory {
     this.lightService = this.setupLightService(accessories);
     this.autoProService = this.setupAutoProService(accessories);
     this.autoDryService = this.setupAutoDryService(accessories);
+    this.filterSensorService = this.setupFilterSensorService(accessories);
+    this.waterSensorService = this.setupWaterSensorService(accessories);
 
     this.startPolling();
   }
@@ -445,25 +466,96 @@ export default class VeSyncAccessory {
   }
 
   /**
+   * Contact sensor that opens (CONTACT_NOT_DETECTED) when filter life drops to
+   * or below options.filterWarningLevel. A contact sensor rather than
+   * FilterMaintenance so it can trigger Home app automations/notifications.
+   */
+  private setupFilterSensorService(
+    accessories: Record<string, unknown>,
+  ): Service | undefined {
+    const enabled =
+      !!this.device.deviceType.hasFilterLife &&
+      accessories.filter_replacement !== false;
+    const service = this.getOrCreateService(
+      this.platform.Service.ContactSensor,
+      FilterSensorName,
+      enabled,
+    );
+    if (!service) {
+      return undefined;
+    }
+
+    this.humidifierService.addLinkedService(service);
+    service
+      .getCharacteristic(this.platform.Characteristic.ContactSensorState)
+      .onGet(() => this.contactState(this.filterNeedsReplacement()));
+    return service;
+  }
+
+  /**
+   * Contact sensor that opens (CONTACT_NOT_DETECTED) when the device reports
+   * its water tank is empty. Every model reports this (waterLacksState on
+   * new-format devices, water_lacks on old ones).
+   */
+  private setupWaterSensorService(
+    accessories: Record<string, unknown>,
+  ): Service | undefined {
+    const service = this.getOrCreateService(
+      this.platform.Service.ContactSensor,
+      WaterSensorName,
+      accessories.water_empty !== false,
+    );
+    if (!service) {
+      return undefined;
+    }
+
+    this.humidifierService.addLinkedService(service);
+    service
+      .getCharacteristic(this.platform.Characteristic.ContactSensorState)
+      .onGet(() => this.contactState(this.device.waterLacks));
+    return service;
+  }
+
+  private filterNeedsReplacement(): boolean {
+    const life = this.device.filterLife;
+    return life !== undefined && life <= this.filterWarningLevel;
+  }
+
+  private contactState(needsAttention: boolean): number {
+    const { ContactSensorState } = this.platform.Characteristic;
+    return needsAttention
+      ? ContactSensorState.CONTACT_NOT_DETECTED
+      : ContactSensorState.CONTACT_DETECTED;
+  }
+
+  /**
    * Starts background polling to periodically update device state.
    * This ensures characteristics always have fresh data without blocking
    * HomeKit read requests, which prevents "slow to respond" warnings.
    */
   private startPolling(): void {
-    this.device.updateInfo().catch((err) => {
-      this.platform.log.debug(
-        `[${this.device.name}] Initial device update failed:`,
-        err instanceof Error ? err.message : String(err),
-      );
-    });
-
-    this.pollingInterval = setInterval(() => {
-      this.device.updateInfo().catch((err) => {
+    this.device
+      .updateInfo()
+      .then(() => this.updateAllCharacteristics())
+      .catch((err) => {
         this.platform.log.debug(
-          `[${this.device.name}] Background polling update failed:`,
+          `[${this.device.name}] Initial device update failed:`,
           err instanceof Error ? err.message : String(err),
         );
       });
+
+    this.pollingInterval = setInterval(() => {
+      this.device
+        .updateInfo()
+        // Push fresh state so event-driven characteristics (e.g. the contact
+        // sensors) can trigger HomeKit automations without a read first.
+        .then(() => this.updateAllCharacteristics())
+        .catch((err) => {
+          this.platform.log.debug(
+            `[${this.device.name}] Background polling update failed:`,
+            err instanceof Error ? err.message : String(err),
+          );
+        });
     }, this.POLLING_INTERVAL_MS);
   }
 
@@ -541,7 +633,7 @@ export default class VeSyncAccessory {
         .getCharacteristic(this.platform.Characteristic.On)
         .updateValue(device.isOn);
       const mistPct = device.isOn
-        ? Math.round((device.mistLevel / device.deviceType.mistLevels) * 100)
+        ? toPercent(device.mistLevel, device.deviceType.mistLevels)
         : 0;
       this.mistService
         .getCharacteristic(this.platform.Characteristic.RotationSpeed)
@@ -553,10 +645,7 @@ export default class VeSyncAccessory {
         .getCharacteristic(this.platform.Characteristic.On)
         .updateValue(device.warmEnabled);
       const maxWarm = device.deviceType.warmMistLevels ?? 0;
-      const warmPct =
-        device.isOn && maxWarm > 0
-          ? Math.round((device.warmLevel / maxWarm) * 100)
-          : 0;
+      const warmPct = device.isOn ? toPercent(device.warmLevel, maxWarm) : 0;
       this.warmMistService
         .getCharacteristic(this.platform.Characteristic.RotationSpeed)
         .updateValue(warmPct);
@@ -594,6 +683,18 @@ export default class VeSyncAccessory {
       this.autoDryService
         .getCharacteristic(this.platform.Characteristic.On)
         .updateValue(device.autoDrying);
+    }
+
+    if (this.filterSensorService) {
+      this.filterSensorService
+        .getCharacteristic(this.platform.Characteristic.ContactSensorState)
+        .updateValue(this.contactState(this.filterNeedsReplacement()));
+    }
+
+    if (this.waterSensorService) {
+      this.waterSensorService
+        .getCharacteristic(this.platform.Characteristic.ContactSensorState)
+        .updateValue(this.contactState(device.waterLacks));
     }
   }
 }

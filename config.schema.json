@@ -79,6 +79,18 @@
             "type": "boolean",
             "default": true,
             "description": "Enables switch to turn on / off automatic filter drying after shutoff on Superior 6000S, Superior Studio 450S and Sprout Humidifier models"
+          },
+          "filter_replacement": {
+            "title": "Filter Replacement Sensor",
+            "type": "boolean",
+            "default": true,
+            "description": "Expose a contact sensor that opens when the wick filter needs replacing (Superior 6000S, Sprout Humidifier and Superior Studio 450S)"
+          },
+          "water_empty": {
+            "title": "Water Empty Sensor",
+            "type": "boolean",
+            "default": true,
+            "description": "Expose a contact sensor that opens when the water tank is empty"
           }
         }
       },
@@ -103,6 +115,14 @@
             "default": 30,
             "minimum": 10,
             "description": "How often (in seconds) to poll VeSync for device status updates. Increase this if you're sharing your VeSync API quota with another integration (e.g. Hubitat) and hitting daily request limits. Minimum 10 seconds."
+          },
+          "filterWarningLevel": {
+            "title": "Filter Warning Level (%)",
+            "type": "integer",
+            "default": 10,
+            "minimum": 0,
+            "maximum": 100,
+            "description": "The Filter Replacement Sensor opens when filter life is at or below this percentage."
           }
         }
       }

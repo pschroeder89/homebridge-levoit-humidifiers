@@ -121,6 +121,12 @@ export interface DeviceType {
    * Sprout Humidifier via pyvesync.
    */
   hasDryingMode?: boolean;
+  /**
+   * Whether the device reports wick filter life (filterLifePercent).
+   * Present on Superior 6000S, Sprout Humidifier and Superior Studio 450S
+   * per pyvesync's response models.
+   */
+  hasFilterLife?: boolean;
 }
 
 // All supported models, matched by either an exact model name or a stable device prefix.
@@ -240,6 +246,7 @@ const deviceTypes: DeviceType[] = [
     humiditySliderTargetsAutoMode: true,
     hasChildLock: true,
     hasDryingMode: true,
+    hasFilterLife: true,
     mistLevels: 9,
     hasLight: false,
     hasColorMode: false,
@@ -257,6 +264,7 @@ const deviceTypes: DeviceType[] = [
     humiditySliderTargetsAutoMode: true,
     hasChildLock: true,
     hasDryingMode: true,
+    hasFilterLife: true,
     mistLevels: 9,
     hasLight: false,
     hasColorMode: false,
@@ -294,6 +302,7 @@ const deviceTypes: DeviceType[] = [
     hasAutoProMode: true,
     hasChildLock: true,
     hasDryingMode: true,
+    hasFilterLife: true,
     mistLevels: 2,
     hasLight: false,
     hasColorMode: false,
@@ -308,11 +317,18 @@ const deviceTypes: DeviceType[] = [
     // model: new payload format, and the app's "Auto" is the "autoPro"
     // workMode, so humiditySliderTargetsAutoMode stays unset. Auto drying is
     // listed in the device request; child lock isn't enabled until confirmed.
+    //
+    // Mist: virtualLevel runs 1-34 (the status response's maxFanLevel), not
+    // 1-3 - mistLevel 1-3 is only a coarse band (fanLevels: 1-18, 19-30,
+    // 31-34). Modeling it as 3 levels made a virtualLevel of 28 show as 933%
+    // Rotation Speed, and setting "level 3" sent virtualLevel 3 (lowest band).
+    // Matches pyvesync PR #554, which was tested on real hardware.
     isValid: (input: string) => input.includes(DevicePrefix.SuperiorStudio450S),
     hasAutoMode: true,
     hasAutoProMode: true,
     hasDryingMode: true,
-    mistLevels: 3,
+    hasFilterLife: true,
+    mistLevels: 34,
     hasLight: false,
     hasColorMode: false,
     hasSleepMode: true,

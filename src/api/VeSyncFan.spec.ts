@@ -116,7 +116,7 @@ const LV600S_NEW = 'LUH-A603S-WUS'; // new format, has warm mist
 const SUPERIOR_6000S = 'LEH-S601S-WUS'; // new format, AutoPro, no warm mist
 const NEOCLASSIC_450S = 'LUH-N451S-WUS'; // new format, no warm mist
 const SPROUT = 'LEH-B381S-WUS'; // new format, AutoPro-only (no separate Humidity mode)
-const SUPERIOR_STUDIO_450S = 'LEH-S451S-WUS'; // new format, AutoPro-only, 3 mist levels
+const SUPERIOR_STUDIO_450S = 'LEH-S451S-WUS'; // new format, AutoPro-only, virtualLevel 1-34
 
 describe('VeSyncFan.setPower', () => {
   it('sends the old-format payload for pre-A603S devices', async () => {
@@ -291,18 +291,6 @@ describe('VeSyncFan.changeMistLevel', () => {
     assert.equal(calls.length, 0);
 
     await fan.changeMistLevel(2);
-    assert.equal(calls.length, 1);
-  });
-
-  it('caps Superior Studio 450S at 3 mist levels', async () => {
-    const client = createClient();
-    const { calls } = stubSendCommand(client);
-    const fan = createFan(client, SUPERIOR_STUDIO_450S);
-
-    assert.equal(await fan.changeMistLevel(4), false);
-    assert.equal(calls.length, 0);
-
-    await fan.changeMistLevel(3);
     assert.equal(calls.length, 1);
   });
 
@@ -633,5 +621,56 @@ describe('VeSyncFan.updateInfo', () => {
 
     assert.equal(fan.warmLevel, 0);
     assert.equal(fan.warmEnabled, false);
+  });
+});
+
+describe('Superior Studio 450S mist levels (#121)', () => {
+  it('uses the 1-34 virtualLevel range reported as maxFanLevel', async () => {
+    const client = createClient();
+    const { calls } = stubSendCommand(client);
+    const fan = createFan(client, SUPERIOR_STUDIO_450S);
+
+    assert.equal(fan.deviceType.mistLevels, 34);
+    assert.equal(await fan.changeMistLevel(35), false);
+    await fan.changeMistLevel(34);
+    assert.equal(calls[0].body.virtualLevel, 34);
+  });
+});
+
+describe('VeSyncFan.updateInfo water and filter status (#124)', () => {
+  it('reads waterLacksState and filterLifePercent on new-format devices', async () => {
+    const client = createClient();
+    const fan = createFan(client, SUPERIOR_6000S);
+    stubGetDeviceInfo(client, {
+      result: {
+        result: {
+          powerSwitch: 1,
+          workMode: 'manual',
+          virtualLevel: 3,
+          waterLacksState: 1,
+          filterLifePercent: 8,
+        },
+      },
+    });
+
+    await fan.updateInfo();
+
+    assert.equal(fan.waterLacks, true);
+    assert.equal(fan.filterLife, 8);
+  });
+
+  it('reads water_lacks on old-format devices and leaves filterLife unset', async () => {
+    const client = createClient();
+    const fan = createFan(client, CLASSIC_300S);
+    stubGetDeviceInfo(client, {
+      result: {
+        result: { enabled: true, mode: 'manual', water_lacks: true },
+      },
+    });
+
+    await fan.updateInfo();
+
+    assert.equal(fan.waterLacks, true);
+    assert.equal(fan.filterLife, undefined);
   });
 });

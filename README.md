@@ -80,6 +80,16 @@ This is a Homebridge plugin to control Levoit Humidifiers from Apple HomeKit.
    - Locks the physical buttons on the device (Superior 6000S and Sprout Humidifier only). Does not affect control
      from HomeKit or the VeSync app. Exposed as the Humidifier tile's Lock Physical Controls setting in the Home app.
 
+11. Water Empty Sensor
+
+   - Contact sensor that shows **Open** when the water tank is empty (all models). Use it to trigger Home app
+     notifications or automations.
+
+12. Filter Replacement Sensor
+
+   - Contact sensor that shows **Open** when wick filter life is at or below `filterWarningLevel` (default 10%)
+     (Superior 6000S, Superior Studio 450S and Sprout Humidifier only).
+
 ### Behavior
 
 - **Turning off the humidifier** resets all controls (sleep mode, warm mist, display, night light) to off, matching the physical device behavior.
@@ -138,12 +148,15 @@ Via config.json:
         "auto_pro": false,
         "humidity_sensor": true,
         "child_lock": false,
-        "auto_drying": false
+        "auto_drying": false,
+        "water_empty": true,
+        "filter_replacement": true
       },
       "options": {
         "enableDebugMode": false,
         "showOffWhenDisconnected": false,
-        "pollingInterval": 30
+        "pollingInterval": 30,
+        "filterWarningLevel": 10
       }
     }
   ]

@@ -75,6 +75,15 @@ export default class VeSyncFan {
    */
   private _autoDrying = false;
 
+  /** True when the device reports its water tank is empty. */
+  private _waterLacks = false;
+
+  /**
+   * Remaining wick filter life (0-100), or undefined for devices that don't
+   * report it (see DeviceType.hasFilterLife).
+   */
+  private _filterLife: number | undefined = undefined;
+
   public readonly manufacturer = 'Levoit';
 
   /**
@@ -126,6 +135,14 @@ export default class VeSyncFan {
 
   public get autoDrying() {
     return this._autoDrying;
+  }
+
+  public get waterLacks() {
+    return this._waterLacks;
+  }
+
+  public get filterLife() {
+    return this._filterLife;
   }
 
   public get lightOn() {
@@ -656,6 +673,13 @@ export default class VeSyncFan {
         this._childLock = (result.childLockSwitch as boolean) ?? false;
         // Likewise only sent by devices with hasDryingMode
         this._autoDrying = result.dryingMode?.autoDryingSwitch === 1;
+        this._filterLife =
+          typeof result.filterLifePercent === 'number'
+            ? result.filterLifePercent
+            : undefined;
+        this._waterLacks = isNewFormatDevice(this.model)
+          ? result.waterLacksState === 1
+          : result.water_lacks === true;
 
         if (isNewFormatDevice(this.model)) {
           this._warmLevel = (result.warmLevel as number) ?? 0;
