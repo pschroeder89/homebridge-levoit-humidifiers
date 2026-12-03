@@ -591,7 +591,7 @@ export default class VeSyncAccessory {
         this.platform.Characteristic.CurrentHumidifierDehumidifierState,
       )
       .updateValue(
-        device.isOn
+        device.isHumidifying
           ? this.platform.Characteristic.CurrentHumidifierDehumidifierState
               .HUMIDIFYING
           : this.platform.Characteristic.CurrentHumidifierDehumidifierState

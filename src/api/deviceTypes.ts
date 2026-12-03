@@ -316,7 +316,9 @@ const deviceTypes: DeviceType[] = [
     // hardware (#121) - modeled on the Sprout, the closest recent evaporative
     // model: new payload format, and the app's "Auto" is the "autoPro"
     // workMode, so humiditySliderTargetsAutoMode stays unset. Auto drying is
-    // listed in the device request; child lock isn't enabled until confirmed.
+    // listed in the device request. Child lock, the 30-80% humidity range and
+    // the modes (autoPro, sleep, manual, fan) were confirmed on real hardware
+    // via pyvesync PR #554 (see PR #123 comments).
     //
     // Mist: virtualLevel runs 1-34 (the status response's maxFanLevel), not
     // 1-3 - mistLevel 1-3 is only a coarse band (fanLevels: 1-18, 19-30,
@@ -326,6 +328,7 @@ const deviceTypes: DeviceType[] = [
     isValid: (input: string) => input.includes(DevicePrefix.SuperiorStudio450S),
     hasAutoMode: true,
     hasAutoProMode: true,
+    hasChildLock: true,
     hasDryingMode: true,
     hasFilterLife: true,
     mistLevels: 34,
@@ -333,7 +336,7 @@ const deviceTypes: DeviceType[] = [
     hasColorMode: false,
     hasSleepMode: true,
     hasWarmMode: false,
-    minHumidityLevel: 40,
+    minHumidityLevel: 30,
     maxHumidityLevel: 80,
   },
 ];

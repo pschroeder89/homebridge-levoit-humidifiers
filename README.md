@@ -10,7 +10,7 @@ This is a Homebridge plugin to control Levoit Humidifiers from Apple HomeKit.
 | -------------------- | --------------- | ---- | ----- | ----- | ------- | ---- | ------- | ---------- | -------- |
 | Superior 6000S       | ✅              | ✅   | ✅    | ❌    | ✅      | ❌   | ✅      | ✅         | ✅       |
 | Sprout Humidifier    | ✅              | ✅   | ✅    | ❌    | ✅      | ❌   | ✅      | ✅         | ✅       |
-| Superior Studio 450S | ✅              | ✅   | ✅    | ❌    | ✅      | ❌   | ✅      | ❌         | ✅       |
+| Superior Studio 450S | ✅              | ✅   | ✅    | ❌    | ✅      | ❌   | ✅      | ✅         | ✅       |
 | OasisMist 1000S      | ✅              | ✅   | ✅    | ❌    | ✅      | ❌   | ❌      | ❌         | ❌       |
 | OasisMist 600S       | ✅              | ✅   | ✅    | ❌    | ✅      | ✅   | ❌      | ❌         | ❌       |
 | OasisMist 450S       | ✅              | ✅   | ✅    | ❌    | ✅      | ✅   | ❌      | ❌         | ❌       |
@@ -77,7 +77,7 @@ This is a Homebridge plugin to control Levoit Humidifiers from Apple HomeKit.
 
 10. Child Lock
 
-   - Locks the physical buttons on the device (Superior 6000S and Sprout Humidifier only). Does not affect control
+   - Locks the physical buttons on the device (Superior 6000S, Superior Studio 450S and Sprout Humidifier only). Does not affect control
      from HomeKit or the VeSync app. Exposed as the Humidifier tile's Lock Physical Controls setting in the Home app.
 
 11. Water Empty Sensor

@@ -637,6 +637,46 @@ describe('Superior Studio 450S mist levels (#121)', () => {
   });
 });
 
+describe('Superior Studio 450S device type', () => {
+  it('supports child lock and a 30-80% humidity range', () => {
+    const fan = createFan(createClient(), SUPERIOR_STUDIO_450S);
+    assert.equal(fan.deviceType.hasChildLock, true);
+    assert.equal(fan.deviceType.minHumidityLevel, 30);
+    assert.equal(fan.deviceType.maxHumidityLevel, 80);
+  });
+});
+
+describe('VeSyncFan.isHumidifying', () => {
+  const statusWith = (workMode: string, autoStopState = false) => ({
+    result: {
+      result: { powerSwitch: 1, workMode, virtualLevel: 10, autoStopState },
+    },
+  });
+
+  for (const [mode, expected] of [
+    ['autoPro', true],
+    ['sleep', true],
+    ['manual', false],
+    ['fan', false],
+  ] as const) {
+    it(`is ${expected} in ${mode} mode`, async () => {
+      const client = createClient();
+      const fan = createFan(client, SUPERIOR_STUDIO_450S);
+      stubGetDeviceInfo(client, statusWith(mode));
+      await fan.updateInfo();
+      assert.equal(fan.isHumidifying, expected);
+    });
+  }
+
+  it('is false once the target humidity is reached', async () => {
+    const client = createClient();
+    const fan = createFan(client, SUPERIOR_STUDIO_450S);
+    stubGetDeviceInfo(client, statusWith('autoPro', true));
+    await fan.updateInfo();
+    assert.equal(fan.isHumidifying, false);
+  });
+});
+
 describe('VeSyncFan.updateInfo water and filter status (#124)', () => {
   it('reads waterLacksState and filterLifePercent on new-format devices', async () => {
     const client = createClient();

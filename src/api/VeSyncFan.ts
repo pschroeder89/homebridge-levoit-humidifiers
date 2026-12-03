@@ -13,6 +13,8 @@ export enum Mode {
   Auto = 'auto',
   AutoPro = 'autoPro',
   Humidity = 'humidity',
+  /** Fan only, no humidification (Superior Studio 450S) */
+  Fan = 'fan',
 }
 
 /**
@@ -135,6 +137,19 @@ export default class VeSyncFan {
 
   public get autoDrying() {
     return this._autoDrying;
+  }
+
+  /**
+   * Whether the device is actively humidifying: on, target not yet reached,
+   * and not in Manual or Fan mode. Drives CurrentHumidifierDehumidifierState.
+   */
+  public get isHumidifying() {
+    return (
+      this._isOn &&
+      !this._targetReached &&
+      this._mode !== Mode.Manual &&
+      this._mode !== Mode.Fan
+    );
   }
 
   public get waterLacks() {
