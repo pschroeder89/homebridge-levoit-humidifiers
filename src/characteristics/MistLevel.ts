@@ -40,7 +40,11 @@ const characteristic: {
     }
     // Convert device level (0-9) to percentage (0-100)
     const maxLevel = this.device.deviceType.mistLevels;
-    return Math.round((this.device.mistLevel / maxLevel) * 100);
+    // Clamped: HomeKit rejects values outside 0-100 (see #121)
+    return Math.max(
+      0,
+      Math.min(100, Math.round((this.device.mistLevel / maxLevel) * 100)),
+    );
   },
 
   /**

@@ -5,7 +5,6 @@ import {
 } from 'homebridge';
 
 import { AccessoryThisType } from '../VeSyncAccessory';
-import { Mode } from '../api/VeSyncFan';
 
 /**
  * CurrentState characteristic handler for the Humidifier service.
@@ -29,19 +28,8 @@ const characteristic: {
     const { HUMIDIFYING, IDLE } =
       this.platform.Characteristic.CurrentHumidifierDehumidifierState;
 
-    // Device is idle if:
-    // - Target humidity has been reached
-    // - Device is off
-    // - Device is in Manual mode
-    if (
-      this.device.targetReached ||
-      !this.device.isOn ||
-      this.device.mode == Mode.Manual
-    ) {
-      return IDLE;
-    } else {
-      return HUMIDIFYING;
-    }
+    // Idle when off, target reached, or in Manual / Fan mode
+    return this.device.isHumidifying ? HUMIDIFYING : IDLE;
   },
 };
 

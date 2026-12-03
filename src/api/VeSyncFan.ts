@@ -13,6 +13,8 @@ export enum Mode {
   Auto = 'auto',
   AutoPro = 'autoPro',
   Humidity = 'humidity',
+  /** Fan only, no humidification (Superior Studio 450S) */
+  Fan = 'fan',
 }
 
 /**
@@ -69,6 +71,21 @@ export default class VeSyncFan {
    */
   private _childLock = false;
 
+  /**
+   * Automatic filter drying after shutoff. Like child lock, a persistent
+   * setting that isn't reset on power-off.
+   */
+  private _autoDrying = false;
+
+  /** True when the device reports its water tank is empty. */
+  private _waterLacks = false;
+
+  /**
+   * Remaining wick filter life (0-100), or undefined for devices that don't
+   * report it (see DeviceType.hasFilterLife).
+   */
+  private _filterLife: number | undefined = undefined;
+
   public readonly manufacturer = 'Levoit';
 
   /**
@@ -116,6 +133,31 @@ export default class VeSyncFan {
 
   public get childLock() {
     return this._childLock;
+  }
+
+  public get autoDrying() {
+    return this._autoDrying;
+  }
+
+  /**
+   * Whether the device is actively humidifying: on, target not yet reached,
+   * and not in Manual or Fan mode. Drives CurrentHumidifierDehumidifierState.
+   */
+  public get isHumidifying() {
+    return (
+      this._isOn &&
+      !this._targetReached &&
+      this._mode !== Mode.Manual &&
+      this._mode !== Mode.Fan
+    );
+  }
+
+  public get waterLacks() {
+    return this._waterLacks;
+  }
+
+  public get filterLife() {
+    return this._filterLife;
   }
 
   public get lightOn() {
@@ -403,6 +445,37 @@ export default class VeSyncFan {
   }
 
   /**
+   * Enables or disables automatic filter drying after shutoff.
+   * Only available on devices with drying mode (Superior 6000S, Sprout
+   * Humidifier, Superior Studio 450S) - all new-format devices.
+   *
+   * @param enabled - true to dry the filter automatically after shutoff
+   * @returns true if successful, false if the device doesn't support drying mode
+   */
+  public async changeAutoDrying(enabled: boolean): Promise<boolean> {
+    if (!this.deviceType.hasDryingMode) {
+      this.client.log.error(
+        'Error: Attempted to set auto drying on a device without hasDryingMode.',
+      );
+      return false;
+    }
+
+    this.client.log.info('Setting Auto Drying to ' + enabled);
+
+    const success = await this.client.sendCommand(
+      this,
+      BypassMethod.DRYING_MODE,
+      { autoDryingSwitch: enabled ? 1 : 0 },
+    );
+
+    if (success) {
+      this._autoDrying = enabled;
+    }
+
+    return success;
+  }
+
+  /**
    * Changes the cool mist level.
    * Validates the level is within device limits (1 to mistLevels).
    * Handles different JSON field names for new vs old device formats.
@@ -613,6 +686,15 @@ export default class VeSyncFan {
         // Only devices with hasChildLock ever send this field; harmless no-op
         // (stays false) for devices that don't.
         this._childLock = (result.childLockSwitch as boolean) ?? false;
+        // Likewise only sent by devices with hasDryingMode
+        this._autoDrying = result.dryingMode?.autoDryingSwitch === 1;
+        this._filterLife =
+          typeof result.filterLifePercent === 'number'
+            ? result.filterLifePercent
+            : undefined;
+        this._waterLacks = isNewFormatDevice(this.model)
+          ? result.waterLacksState === 1
+          : result.water_lacks === true;
 
         if (isNewFormatDevice(this.model)) {
           this._warmLevel = (result.warmLevel as number) ?? 0;

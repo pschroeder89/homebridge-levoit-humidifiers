@@ -214,6 +214,16 @@ export interface DeviceResult {
   warmLevel?: number;
   warmPower?: boolean;
   childLockSwitch?: boolean;
+  // Water / filter status: camelCase on new-format devices, snake_case on old
+  waterLacksState?: number;
+  water_lacks?: boolean;
+  filterLifePercent?: number;
+  dryingMode?: {
+    autoDryingSwitch?: number;
+    dryingState?: number;
+    dryingLevel?: number;
+    dryingRemain?: number;
+  };
   night_light_brightness?: number;
   rgbNightLight?: {
     brightness?: number;

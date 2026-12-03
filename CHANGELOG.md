@@ -1,3 +1,29 @@
+## [1.23.4] - 2026-Dec-03
+
+### Added
+
+- #121: Superior Studio 450S (`LEH-S451S`) support. Mist is set on the device's own 1-34 scale (`virtualLevel`), so the
+  HomeKit slider has full resolution. Child lock and a 30-80% target humidity range are supported, and the device's
+  fan-only mode shows as Idle rather than Humidifying.
+- Auto Dry switch to turn automatic filter drying on or off (Superior 6000S, Superior Studio 450S, Sprout Humidifier).
+  Hide it with `accessories.auto_drying: false`.
+- #124: Water Tank Empty contact sensor (all models) and Replace Filter contact sensor (Superior 6000S, Superior Studio
+  450S, Sprout Humidifier). Both show Open when they need attention, so they can trigger Home app automations. Hide
+  them with `accessories.water_empty: false` and `accessories.filter_replacement: false`. Set the filter threshold
+  with `options.filterWarningLevel` (default 10%).
+
+### Changed
+
+- Background polling now pushes updated state to HomeKit, instead of waiting for HomeKit to read it.
+- The humidifier's Humidifying / Idle status is now pushed using the same rules HomeKit sees when it reads the status
+  (Idle when off, in Manual mode, or once the target humidity is reached). Before, any change made from HomeKit
+  pushed Humidifying whenever the device was on.
+
+### Fixed
+
+- Mist and warm mist speeds sent to HomeKit are now limited to 0-100%, preventing "characteristic was supplied illegal
+  value" warnings.
+
 ## [1.23.3] - 2026-Oct-30
 
 ### Fixed
